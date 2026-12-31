@@ -33,8 +33,10 @@ sayfasından zip olarak indirin. Zip'i bir klasöre çıkarın, kendi listenizi
 7. Ham IP, IPTV paneli, paylaşılan token veya proxy gibi görünen aday URL'leri
    işaretler. Tamamen atlamak için `--no-panel` kullanın.
 
-Varsayılan olarak kanal **silmez**; alternatif bulamazsa kanalı olduğu gibi
-bırakır ve raporda belirtir. `--remove-dead` ile alternatifsizleri çıkarabilirsiniz.
+Varsayılan olarak, güncelleme sonunda çalışmayan ve kaynakta alternatifi
+bulunamayan (ölü) linkleri listeden **siler**. Silinmesini istemiyorsanız
+`ayarlar.txt` dosyasında `remove_dead = false` yapın veya `--no-remove-dead`
+kullanın.
 
 ## Yanlış eşleşme koruması
 
@@ -79,6 +81,21 @@ python kanal_guncelle.py
 
 Kaynak verisi `%LOCALAPPDATA%\benimliste-guncelle\cache` altında önbelleğe alınır.
 
+## Ayarlar
+
+Araç klasöründeki `ayarlar.txt` dosyasından kalıcı ayar yapılabilir:
+
+```ini
+# true  = güncelleme sonunda ölü linkleri listeden sil
+# false = ölü linkleri listede tut
+remove_dead = true
+```
+
+`remove_dead` varsayılan olarak `true` değerindedir. Komut satırı seçenekleri
+(`--remove-dead` / `--no-remove-dead`) bu dosyadaki değeri o çalıştırma için
+geçersiz kılar. `--scan-only` veya `--dry-run` kullanıldığında playlist
+dosyasına hiçbir şey yazılmaz.
+
 ## Seçenekler
 
 | Seçenek | Açıklama |
@@ -97,7 +114,7 @@ Kaynak verisi `%LOCALAPPDATA%\benimliste-guncelle\cache` altında önbelleğe al
 | `--name-match` | Aynı ülkede tam isim eşleşmesi dene (varsayılan: kapalı) |
 | `--no-panel` | Ham IP / panel / paylaşılan token / proxy gibi görünen aday URL'leri atlar |
 | `--refresh-different` | Çalışan ama kaynakta URL'si değişmiş kanalları da günceller |
-| `--remove-dead` | Alternatifi bulunamayanları listeden çıkarır |
+| `--remove-dead` / `--no-remove-dead` | Alternatifi bulunamayan ölü linkleri listeden çıkarır / listede tutar (varsayılan: açık; `ayarlar.txt`) |
 | `--offline` | Kaynağı indirmeden son önbelleği kullanır |
 | `--no-header` | `#Güncelleme:` tarihini değiştirmez |
 | `--no-backup` | Yedek oluşturmaz |

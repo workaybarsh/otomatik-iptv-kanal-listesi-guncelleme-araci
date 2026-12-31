@@ -24,7 +24,8 @@ Komut satiri:
   python kanal_guncelle.py --scan-only     # sadece tara
   python kanal_guncelle.py --playlist X.m3u
   python kanal_guncelle.py --deep          # ilk segmenti de dogrula
-  python kanal_guncelle.py --remove-dead   # alternatifi olmayani listeden cikar
+  python kanal_guncelle.py --remove-dead   # alternatifi olmayani listeden cikar (varsayilan: acik)
+  python kanal_guncelle.py --no-remove-dead  # olu linkleri listede tut (ayarlar.txt'yi gecersiz kilar)
 
 Gereksinim: Python 3.9+ (requests paketi ilk calismada otomatik kurulur).
 """
@@ -81,6 +82,8 @@ except Exception:
 
 BASE_DIR = Path(__file__).resolve().parent
 PLAYLIST_CONFIG = BASE_DIR / "playlist.txt"
+SETTINGS_FILE = BASE_DIR / "ayarlar.txt"
+DEFAULT_SETTINGS: Dict[str, bool] = {"remove_dead": True}
 # Sadece bu anahtar kelimeyi iceren playlist dosyalarina dokunulur.
 # Ornek: guncel-kanallar.m3u, benim-guncel-listem.m3u
 PLAYLIST_KEYWORD = "guncel"
@@ -1006,7 +1009,40 @@ def find_target_playlist(explicit: Optional[Path], base: Path) -> Path:
     return chosen
 
 
+def load_settings(path: Optional[Path] = None) -> Dict[str, bool]:
+    """ayarlar.txt icindeki basit 'anahtar = deger' satirlarini okur."""
+    settings = dict(DEFAULT_SETTINGS)
+    settings_path = SETTINGS_FILE if path is None else path
+    if not settings_path.exists():
+        return settings
+    try:
+        text = settings_path.read_text(encoding="utf-8-sig")
+    except Exception as exc:
+        print(f"! {settings_path.name} okunamadi ({exc}); varsayilan ayarlar kullaniliyor.")
+        return settings
+
+    true_values = {"1", "true", "yes", "evet", "acik", "açık"}
+    false_values = {"0", "false", "no", "hayir", "hayır", "kapali", "kapalı"}
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = (part.strip() for part in line.split("=", 1))
+        key = key.lower()
+        if key not in settings:
+            continue
+        val = value.lower()
+        if val in true_values:
+            settings[key] = True
+        elif val in false_values:
+            settings[key] = False
+        else:
+            print(f"! {settings_path.name}: gecersiz deger ({line}); {key} icin varsayilan kullaniliyor.")
+    return settings
+
+
 def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
+    settings = load_settings()
     p = argparse.ArgumentParser(
         description="IPTV playlist saglik kontrolu ve otomatik link guncelleme",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -1018,8 +1054,9 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     p.add_argument("--scan-only", action="store_true", help="Sadece tara; link degistirme/ekleme yapma")
     p.add_argument("--refresh-different", action="store_true",
                    help="Calisan ama kaynakta URL'si degismis kanallari da guncelle")
-    p.add_argument("--remove-dead", action="store_true",
-                   help="Alternatifi bulunamayan kanallari listeden cikar")
+    p.add_argument("--remove-dead", action=argparse.BooleanOptionalAction,
+                   default=settings["remove_dead"],
+                   help="Alternatifi bulunamayan olu linkleri listeden cikar (varsayilan: acik; ayarlar.txt)")
     p.add_argument("--only", default=None, help="Sadece adinda/ID'sinde bu metin gecen kanallar")
     p.add_argument("--limit", type=int, default=0, help="Ilk N kanal (test icin)")
     p.add_argument("--workers", type=int, default=8, help="Paralel kanal sayisi (varsayilan 8)")
@@ -1089,7 +1126,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         selected = selected[: args.limit]
 
     print(f"Kanal    : {len(channels)} (taranacak: {len(selected)})")
-    print(f"Es zamanli: {args.workers} is parcacigi, zaman asimi: {args.timeout}s\n")
+    print(f"Es zamanli: {args.workers} is parcacigi, zaman asimi: {args.timeout}s")
+    print(f"Olu linkleri sil: {'acik' if args.remove_dead else 'kapali'}\n")
 
     src = load_source(args.offline)
 
@@ -1117,7 +1155,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     note=f"{change.old_note}; kaynakta alternatif var: {change.new_url}",
                 )
 
-            if change.action == "DEAD" and args.remove_dead:
+            if change.action == "DEAD" and args.remove_dead and not args.scan_only:
                 change.action = "REMOVE"
 
             changes.append(change)

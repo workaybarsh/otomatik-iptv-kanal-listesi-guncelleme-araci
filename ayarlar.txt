@@ -1,0 +1,5 @@
+# IPTV Playlist Guncelleyici ayarlari
+# true  = guncelleme sonunda calismayan / alternatifsiz olu linkleri listeden sil
+# false = olu linkleri listede tut
+# Komut satiri secenekleri (--remove-dead / --no-remove-dead) bu degeri gecici olarak gecersiz kilar.
+remove_dead = true

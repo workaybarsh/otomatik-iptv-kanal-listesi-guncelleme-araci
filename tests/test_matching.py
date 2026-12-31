@@ -143,6 +143,49 @@ def test_keyword_guard_refuses_other_playlists() -> None:
             kg.PLAYLIST_CONFIG = old_config
 
 
+def test_remove_dead_is_on_by_default() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        old_settings = kg.SETTINGS_FILE
+        kg.SETTINGS_FILE = Path(tmp) / "ayarlar.txt"
+        try:
+            assert kg.parse_args([]).remove_dead is True
+            assert kg.parse_args(["--no-remove-dead"]).remove_dead is False
+            assert kg.parse_args(["--remove-dead"]).remove_dead is True
+        finally:
+            kg.SETTINGS_FILE = old_settings
+
+
+def test_settings_file_can_disable_remove_dead() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        base = Path(tmp)
+        (base / "ayarlar.txt").write_text("remove_dead = false\n", encoding="utf-8")
+        old_settings = kg.SETTINGS_FILE
+        kg.SETTINGS_FILE = base / "ayarlar.txt"
+        try:
+            assert kg.load_settings()["remove_dead"] is False
+            assert kg.parse_args([]).remove_dead is False
+            assert kg.parse_args(["--remove-dead"]).remove_dead is True
+        finally:
+            kg.SETTINGS_FILE = old_settings
+
+
+def test_render_removes_dead_channel_block() -> None:
+    text = (
+        "#EXTM3U\n"
+        '#EXTINF:-1 tvg-id="A.tr",A\n'
+        "http://a.example/live.m3u8\n"
+        '#EXTINF:-1 tvg-id="B.tr",B\n'
+        "http://b.example/live.m3u8\n"
+    )
+    lines, channels = kg.parse_playlist(text)
+    change = kg.Change(channels[0], "DEAD")
+    change.action = "REMOVE"
+    out, applied = kg.render(lines, [change], argparse.Namespace())
+    assert len(applied) == 1
+    assert "A.tr" not in out and "http://a.example/live.m3u8" not in out
+    assert "B.tr" in out and "http://b.example/live.m3u8" in out
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     for test in tests:
